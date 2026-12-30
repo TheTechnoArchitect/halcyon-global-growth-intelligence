@@ -1,0 +1,23 @@
+require('./src/data.js');
+const GI = globalThis.GI; const D = GI.data; const f = (x,d=1)=> (x/1000).toFixed(2)+'B';
+console.log('DIAG', JSON.stringify(D.DIAG, (k,v)=> typeof v==='number'? Math.round(v*100)/100 : v, 1));
+console.log('market', f(D.TOTALS.market), 'share', (D.TOTALS.share*100).toFixed(2)+'%', 'opps', D.OPPORTUNITIES.length);
+console.log('LEVERS'); D.LEVER_STATS.forEach(l=>console.log(' ', l.label.padEnd(18), 'n='+l.count, 'gross', (l.gross/1000).toFixed(2)+'B', 'net', (l.net/1000).toFixed(2)+'B', 'pw', (l.pw/1000).toFixed(2)+'B', 'inv', (l.invest/1000).toFixed(2)+'B', 'marg', (l.avgMargin*100).toFixed(1)));
+console.log('\nREGIONS'); D.REGION_STATS.forEach(r=>console.log(' ', r.name.padEnd(20), f(r.revenue), 'share', (r.share*100).toFixed(1), 'head', f(r.headroom), 'oppNet', f(r.oppNet)));
+console.log('\nCATS'); D.CATEGORY_STATS.forEach(c=>console.log(' ', c.short.padEnd(10), f(c.revenue), 'mkt', f(c.market), 'share', (c.share*100).toFixed(1), 'growth', c.growth.toFixed(1), 'bench', (c.benchShare*100).toFixed(1)));
+console.log('\nCOMPS'); D.COMPETITORS.forEach(c=>console.log(' ', c.name.padEnd(18), f(c.revenue), (c.share*100).toFixed(2)+'%', 'Δ', c.shareDelta.toFixed(2)));
+console.log('\nTOP 12 OPPS');
+D.OPPORTUNITIES.slice(0,12).forEach(o=>console.log(' ', o.id, o.lever.padEnd(12), o.name.slice(0,58).padEnd(58), 'net', o.net.toFixed(0), 'inv', o.invest.toFixed(0), 'p', o.prob.toFixed(2), 'm', (o.margin*100).toFixed(0), 'ramp', o.ramp));
+// checks
+let errs=[];
+const chk=(name,a,b,tol=0.01)=>{ if (Math.abs(a-b) > tol*Math.max(1,Math.abs(b))) errs.push(name+': '+a+' vs '+b); };
+chk('brandSum', D.DIAG.brandSum, 36000); chk('countrySum', D.DIAG.countrySum, 36000); chk('catSum', D.DIAG.catSum, 36000);
+chk('matrixSum', D.DIAG.matrixSum, 36000); chk('lineSum', D.DIAG.lineRevSum, 36000); chk('spend', D.DIAG.spendSum, 2400);
+D.COUNTRIES.forEach(c=>{ const s = Object.values(D.BRAND_COUNTRY).reduce((a,m)=>a+m[c.id],0); chk('col '+c.id, s, c.revenue, 1e-6); });
+D.BRANDS.forEach(b=>{ const s = Object.values(D.BRAND_COUNTRY[b.id]).reduce((a,x)=>a+x,0); chk('row '+b.id, s, b.revenue, 1e-6); });
+const netByCell = {}; D.OPPORTUNITIES.forEach(o=>{ const k=o.country+'|'+o.category; netByCell[k]=(netByCell[k]||0)+o.net; if (o.net > o.postCann+1e-6) errs.push('net>post '+o.id); });
+D.CELLS.forEach(c=>{ const s=netByCell[c.country+'|'+c.category]||0; if (s > c.headroom*1.0001) errs.push('cell over '+c.country+c.category); });
+chk('lines count', D.LINES.length, 320, 0);
+console.log('\nERRORS:', errs.length? errs.slice(0,10): 'none');
+console.log('HEADROOM', f(D.DIAG.headroomSum), 'util', (D.DIAG.netSum/D.DIAG.headroomSum*100).toFixed(1)+'%');
+console.log('gross', f(D.DIAG.grossSum), 'cann', f(D.DIAG.cannSum), 'overlap', f(D.DIAG.overlapSum), 'net', f(D.DIAG.netSum), 'pw', f(D.DIAG.pwSum));
